@@ -1,21 +1,15 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { UserRole } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
+import {
+  LoginResponse,
+  UserProfileResponse,
+} from './interfaces/auth-responses.interface';
 import { AuthenticatedUser } from './interfaces/authenticated-user.interface';
 
 const INVALID_CREDENTIALS_MESSAGE = 'Credenciales inválidas.';
-
-export interface LoginResponse {
-  accessToken: string;
-  user: {
-    id: number;
-    email: string;
-    role: UserRole;
-  };
-}
 
 @Injectable()
 export class AuthService {
@@ -68,11 +62,7 @@ export class AuthService {
     };
   }
 
-  async getProfile(userId: number): Promise<{
-    id: number;
-    email: string;
-    role: UserRole;
-  }> {
+  async getProfile(userId: number): Promise<UserProfileResponse> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {

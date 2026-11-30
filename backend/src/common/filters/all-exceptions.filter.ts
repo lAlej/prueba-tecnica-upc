@@ -9,6 +9,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { Request, Response } from 'express';
+import { formatUtcIso } from '../utils/date.util';
 
 interface ErrorResponseBody {
   statusCode: number;
@@ -28,7 +29,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
     const requestId = randomUUID();
-    const timestamp = new Date().toISOString();
+    const timestamp = formatUtcIso(new Date());
     const path = request?.url ?? '';
 
     if (exception instanceof HttpException) {

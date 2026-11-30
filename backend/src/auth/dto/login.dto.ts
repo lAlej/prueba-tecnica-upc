@@ -1,10 +1,9 @@
 import { Transform } from 'class-transformer';
 import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
+import { trimLowerString } from '../../common/utils/dto-transforms.util';
 
 export class LoginDto {
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value,
-  )
+  @Transform(trimLowerString)
   @IsEmail({}, { message: 'El campo username debe ser un correo válido.' })
   @IsNotEmpty({ message: 'El campo username es obligatorio.' })
   username!: string;
