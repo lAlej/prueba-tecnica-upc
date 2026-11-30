@@ -95,6 +95,7 @@ Este documento divide todas las historias de usuario de la prueba —obligatoria
 - Firmar tokens con `HMAC-SHA256` (`HS256`) usando exclusivamente `JWT_SECRET` del entorno del servidor y expiración `JWT_EXPIRES_IN` (ej. `1h`).
 - Implementar `JwtAuthGuard` que extraiga el token del header `Authorization: Bearer <token>` (y opcionalmente de cookie si aplica) y rechace con `401 Unauthorized` cuando falte, esté expirado o sea inválido.
 - Implementar decorador `@Roles(...)` y `RolesGuard` que devuelva `403 Forbidden` cuando el usuario autenticado no tenga permiso para la operación.
+- Configurar **rate limiting** con `@nestjs/throttler`: `ThrottlerGuard` global (`100 req/min` por IP) y límite estricto en `POST /auth/login` (`10 intentos/min` por IP) para mitigar ataques de fuerza bruta.
 
 ### Criterios de aceptación
 - `POST /auth/login` con credenciales válidas (`admin@prueba.local` o `manager@prueba.local`) retorna `200` con un JWT `HS256` que incluye `sub`, `email`, `role` y `exp`.
@@ -102,6 +103,7 @@ Este documento divide todas las historias de usuario de la prueba —obligatoria
 - Cualquier endpoint protegido sin token o con token inválido/expirado retorna `401`.
 - Un usuario con rol `manager` que intente llamar un endpoint restringido a `admin` recibe `403`.
 - La API ignora por completo cualquier header `X-Jwt-Secret` que envíe un cliente.
+- Superar el límite de intentos en `POST /auth/login` (o en endpoints generales) responde `429 Too Many Requests`.
 
 ### Información a tener en cuenta
 - **Desvíos documentados frente al PDF:**
@@ -148,6 +150,7 @@ Este documento divide todas las historias de usuario de la prueba —obligatoria
   - Validación de `upcCode` único en BD + API (`409`) en lugar de descargar todo el catálogo al frontend.
   - Paginación y filtros en `GET /products` en lugar de retornar sin límite toda la tabla.
   - Auditoría calculada en el backend en lugar de confiar en valores enviados desde el formulario.
+- Todos los endpoints de `products` y `categories` heredan automáticamente el rate limiting global (`ThrottlerGuard`, `100 req/min` por IP) configurado en `AppModule` en T-03.
 
 ---
 
@@ -252,6 +255,7 @@ Este documento divide todas las historias de usuario de la prueba —obligatoria
 
 ### Alcance
 - **Endpoint `GET /health` en NestJS (público):**
+  - Decorado con `@SkipThrottle()` para que los healthchecks periódicos de Docker nunca queden bloqueados por el rate limiting global.
   - Verifica estado del proceso API y ejecuta una consulta ligera (`SELECT 1`) contra PostgreSQL.
   - Devuelve `200 OK` con `{ status: 'ok', database: 'up', timestamp }` si la BD responde, o `503 Service Unavailable` con `{ status: 'error', database: 'down', timestamp }` si falla.
 - **Dockerización completa:**
