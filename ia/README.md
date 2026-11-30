@@ -10,15 +10,21 @@ Este directorio documenta de forma transparente cómo se utilizó la IA durante 
 
 1. **Lectura y auditoría crítica del enunciado y datos (`prompts/01-analisis-inicial.md`):** Antes de escribir código se revisaron todas las historias de usuario, el esquema de autenticación, los endpoints propuestos y las 120 filas de `data/productos.csv`.
 2. **Detección de antipatrones y definición de decisiones (`planes/01-hallazgos-y-arquitectura.md`):** Se identificaron vulnerabilidades de seguridad y antipatrones de diseño incluidos en la especificación (por ejemplo, `GET /auth/login` con credenciales en query string, `X-Jwt-Secret` desde el frontend, contraseñas en texto plano, `GET` para eliminar, `UpcCode` como numérico, `.env` versionado en git, etc.) y se acordó corregirlos aplicando estándares de la industria.
-3. **Implementación incremental:** Trabajo por etapas con revisión humana y commits atómicos siguiendo Conventional Commits.
+3. **Desglose en tickets manejables (`prompts/02-desglose-tickets.md`, `planes/02-plan-tickets.md`):** Se dividieron todas las historias obligatorias (`HU-01` a `HU-04`) y opcionales (`HU-E1` a `HU-E3`) en 8 tickets medianos con alcance, criterios de aceptación y notas técnicas.
+4. **Implementación incremental:** Trabajo por tickets con revisión humana y commits atómicos siguiendo Conventional Commits.
 
 ## Estructura de esta carpeta
 
-- `prompts/`: Prompts clave utilizados en cada etapa.
-- `planes/`: Análisis de hallazgos, decisiones técnicas y plan de arquitectura.
+- `prompts/`:
+  - `01-analisis-inicial.md`: Lectura del enunciado, auditoría inicial y creación de la estructura base.
+  - `02-desglose-tickets.md`: Planificación y división de las historias de usuario en tickets.
+- `planes/`:
+  - `01-hallazgos-y-arquitectura.md`: Auditoría de vulnerabilidades/antipatrones del enunciado y anomalías de `data/productos.csv`.
+  - `02-plan-tickets.md`: Desglose de todas las historias de usuario (`HU-01` a `HU-04` y `HU-E1` a `HU-E3`) en tickets medianos con alcance, criterios de aceptación y notas técnicas.
 
 ## Registro de revisión (aceptado / modificado / descartado)
 
 | Etapa | Qué se aceptó | Qué se modificó | Qué se descartó y por qué |
 |---|---|---|---|
-| Análisis y estructura inicial | Estructura en un solo repositorio con `backend/` (NestJS), `frontend/` (Next.js), `data/`, `ia/` y `pnpm` como gestor de paquetes. Se conserva `data/productos.csv` en el repo con ruta configurable para facilitar la evaluación. | Se definió `.env.example` completo sin incluir `.env` en git, y sin variables `NEXT_PUBLIC_JWT_SECRET`. | Se descartó implementar los antipatrones literales de la especificación (login por `GET`, secreto JWT desde el front, contraseñas en texto plano, `GET` destructivo, `UpcCode` numérico, etc.) por constituir vulnerabilidades críticas y bugs de integridad de datos. |
+| Análisis y estructura inicial | Estructura en un solo repositorio con `backend/` (NestJS), `frontend/` (Next.js), `data/`, `ia/` y `pnpm` como gestor de paquetes. Se conserva `data/productos.csv` en el repo con ruta configurable para facilitar la evaluación. | Se unificó la base inicial en un solo commit raíz (`first commit`) y se configuró `.env.example` sin incluir `.env` en git ni `NEXT_PUBLIC_JWT_SECRET`. | Se descartó implementar los antipatrones literales de la especificación (login por `GET`, secreto JWT desde el front, contraseñas en texto plano, `GET` destructivo, `UpcCode` numérico, etc.) por constituir vulnerabilidades críticas y bugs de integridad de datos. |
+| Planificación por tickets | División en 8 tickets medianos (`T-01` a `T-08`) cubriendo obligatorias y extras con trazabilidad y orden de dependencias. | Se consolidaron en un único documento estructurado (`02-plan-tickets.md`) y se decidió registrar en `ia/prompts/` únicamente los prompts clave. | Se descartó fragmentar en micro-tickets demasiado pequeños para mantener commits incrementales significativos y manejables dentro del tiempo de la prueba. |
