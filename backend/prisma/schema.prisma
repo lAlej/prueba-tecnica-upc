@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  admin
+  manager
+}
+
+model Category {
+  id            Int           @id @default(autoincrement())
+  code          String        @unique @db.VarChar(50)
+  name          String        @db.VarChar(150)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  subcategories SubCategory[]
+
+  @@map("categories")
+}
+
+model SubCategory {
+  id         Int       @id @default(autoincrement())
+  code       String    @unique @db.VarChar(50)
+  name       String    @db.VarChar(150)
+  categoryId Int       @map("category_id")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  products Product[]
+
+  @@index([categoryId])
+  @@map("subcategories")
+}
+
+model Product {
+  id             Int      @id @default(autoincrement())
+  upcCode        String   @unique @map("upc_code") @db.VarChar(12)
+  upcDescription String   @map("upc_description") @db.VarChar(255)
+  subCategoryId  Int      @map("subcategory_id")
+  dateAdded      DateTime @default(now()) @map("date_added") @db.Timestamptz(6)
+  updatedDate    DateTime @default(now()) @map("updated_date") @db.Timestamptz(6)
+  addedBy        String   @map("added_by") @db.VarChar(120)
+  modifiedBy     String   @map("modified_by") @db.VarChar(120)
+
+  subCategory SubCategory @relation(fields: [subCategoryId], references: [id], onDelete: Restrict)
+
+  @@index([subCategoryId])
+  @@index([upcDescription])
+  @@map("products")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique @db.VarChar(150)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         UserRole @default(manager)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("users")
+}
