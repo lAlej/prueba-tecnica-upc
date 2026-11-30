@@ -21,7 +21,9 @@
     "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
     "prisma:generate": "node --env-file-if-exists=../.env --env-file-if-exists=.env ./node_modules/prisma/build/index.js generate",
     "prisma:migrate": "node --env-file-if-exists=../.env --env-file-if-exists=.env ./node_modules/prisma/build/index.js migrate dev",
-    "prisma:migrate:deploy": "node --env-file-if-exists=../.env --env-file-if-exists=.env ./node_modules/prisma/build/index.js migrate deploy"
+    "prisma:migrate:deploy": "node --env-file-if-exists=../.env --env-file-if-exists=.env ./node_modules/prisma/build/index.js migrate deploy",
+    "seed": "node --env-file-if-exists=../.env --env-file-if-exists=.env -r ts-node/register src/seed/seed.ts",
+    "seed:prod": "node dist/seed/seed.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
@@ -29,8 +31,10 @@
     "@nestjs/core": "^12.0.1",
     "@nestjs/platform-express": "^12.0.1",
     "@prisma/client": "6.19.0",
+    "bcryptjs": "^3.0.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "csv-parse": "^7.0.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
@@ -39,6 +43,7 @@
     "@nestjs/mau": "^0.2.6",
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.0.1",
+    "@types/bcryptjs": "^3.0.0",
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.0.0",
