@@ -1,21 +1,28 @@
 'use client';
 
-import { type ComponentProps, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
+import { FormField, fieldControlClass } from '@/components/ui/FormField';
 import { useLoginMutation } from '@/hooks/use-auth-mutations';
 import { ClientApiError } from '@/lib/client-api';
-import { loginSchema } from '@/schemas/auth.schema';
-
-interface FieldErrors {
-  username?: string;
-  password?: string;
-}
+import { type LoginFormValues, loginSchema } from '@/schemas/auth.schema';
 
 export function LoginForm() {
   const loginMutation = useLoginMutation();
 
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      username: '',
+      password: '',
+    },
+  });
 
   const serverError = loginMutation.error
     ? loginMutation.error instanceof ClientApiError
@@ -23,105 +30,57 @@ export function LoginForm() {
       : 'Ocurrió un error al intentar iniciar sesión.'
     : null;
 
-  const handleSubmit: NonNullable<ComponentProps<'form'>['onSubmit']> = (
-    event,
-  ) => {
-    event.preventDefault();
+  const onSubmit = (values: LoginFormValues) => {
     loginMutation.reset();
-    setFieldErrors({});
-
-    const parsed = loginSchema.safeParse({ username, password });
-    if (!parsed.success) {
-      const nextErrors: FieldErrors = {};
-      for (const issue of parsed.error.issues) {
-        const key = issue.path[0];
-        if ((key === 'username' || key === 'password') && !nextErrors[key]) {
-          nextErrors[key] = issue.message;
-        }
-      }
-      setFieldErrors(nextErrors);
-      return;
-    }
-
-    loginMutation.mutate(parsed.data);
+    loginMutation.mutate(values);
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-      {serverError && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {serverError}
-        </div>
-      )}
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+      {serverError && <Alert variant="error" message={serverError} />}
 
-      <div>
-        <label
-          htmlFor="username"
-          className="mb-1.5 block text-sm font-medium text-slate-700"
-        >
-          Correo electrónico
-        </label>
+      <FormField
+        id="username"
+        label="Correo electrónico"
+        error={errors.username?.message}
+      >
         <input
           id="username"
-          name="username"
           type="email"
           autoComplete="username"
-          value={username}
-          onChange={(e) => {
-            setUsername(e.target.value);
-            if (fieldErrors.username) {
-              setFieldErrors((prev) => ({ ...prev, username: undefined }));
-            }
-          }}
           placeholder="admin@prueba.local"
-          aria-invalid={Boolean(fieldErrors.username)}
-          className="block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+          aria-invalid={Boolean(errors.username)}
+          className={fieldControlClass}
+          {...register('username')}
         />
-        {fieldErrors.username && (
-          <p className="mt-1 text-xs text-red-600">{fieldErrors.username}</p>
-        )}
-      </div>
+      </FormField>
 
-      <div>
-        <label
-          htmlFor="password"
-          className="mb-1.5 block text-sm font-medium text-slate-700"
-        >
-          Contraseña
-        </label>
+      <FormField
+        id="password"
+        label="Contraseña"
+        error={errors.password?.message}
+      >
         <input
           id="password"
-          name="password"
           type="password"
           autoComplete="current-password"
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value);
-            if (fieldErrors.password) {
-              setFieldErrors((prev) => ({ ...prev, password: undefined }));
-            }
-          }}
           placeholder="••••••••"
-          aria-invalid={Boolean(fieldErrors.password)}
-          className="block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+          aria-invalid={Boolean(errors.password)}
+          className={fieldControlClass}
+          {...register('password')}
         />
-        {fieldErrors.password && (
-          <p className="mt-1 text-xs text-red-600">{fieldErrors.password}</p>
-        )}
-      </div>
+      </FormField>
 
-      <button
+      <Button
         type="submit"
+        fullWidth
         disabled={loginMutation.isPending}
-        className="flex w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+        className="py-2.5 font-semibold"
       >
         {loginMutation.isPending
           ? 'Verificando credenciales...'
           : 'Iniciar sesión'}
-      </button>
+      </Button>
     </form>
   );
 }
