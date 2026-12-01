@@ -4,11 +4,12 @@ node_modules/
 
 # Variables de entorno (NUNCA subir secretos reales al repositorio)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 backend/.env
+backend/.env.*
 frontend/.env
-frontend/.env.local
+frontend/.env.*
 
 # Builds
 dist/
