@@ -17,9 +17,17 @@ import {
 } from './interfaces/product-responses.interface';
 import { PRODUCT_INCLUDE, toProductResponse } from './mappers/product.mapper';
 
+const MAX_PG_INT4 = 2_147_483_647;
+
 @Injectable()
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private assertValidInt4Id(id: number): void {
+    if (!Number.isInteger(id) || id < 1 || id > MAX_PG_INT4) {
+      throw new NotFoundException(`El producto con id ${id} no existe.`);
+    }
+  }
 
   async findAll(query: QueryProductsDto): Promise<PaginatedProductsResponse> {
     const page = query.page ?? 1;
@@ -67,6 +75,8 @@ export class ProductsService {
   }
 
   async findOne(id: number): Promise<ProductResponse> {
+    this.assertValidInt4Id(id);
+
     const product = await this.prisma.product.findUnique({
       where: { id },
       include: PRODUCT_INCLUDE,
@@ -121,6 +131,8 @@ export class ProductsService {
     dto: UpdateProductDto,
     user: AuthenticatedUser,
   ): Promise<ProductResponse> {
+    this.assertValidInt4Id(id);
+
     const existing = await this.prisma.product.findUnique({
       where: { id },
       select: { id: true, upcCode: true },
@@ -164,6 +176,8 @@ export class ProductsService {
   }
 
   async remove(id: number): Promise<DeleteProductResponse> {
+    this.assertValidInt4Id(id);
+
     const existing = await this.prisma.product.findUnique({
       where: { id },
       select: { id: true },

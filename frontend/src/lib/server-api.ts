@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 import type { ApiErrorPayload, AuthUser } from '@/types/auth';
 
 export const SESSION_COOKIE_NAME = 'upc_session';
@@ -13,12 +14,24 @@ export function getApiBaseUrl(): string {
 }
 
 export function getSessionCookieOptions() {
+  const isSecure =
+    process.env.COOKIE_SECURE !== undefined
+      ? process.env.COOKIE_SECURE === 'true'
+      : process.env.NODE_ENV === 'production';
+
   return {
     httpOnly: true,
     sameSite: 'lax' as const,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecure,
     path: '/',
     maxAge: SESSION_MAX_AGE_SECONDS,
+  };
+}
+
+export function getClearSessionCookieOptions() {
+  return {
+    ...getSessionCookieOptions(),
+    maxAge: 0,
   };
 }
 
@@ -27,30 +40,32 @@ export async function getServerSessionToken(): Promise<string | null> {
   return cookieStore.get(SESSION_COOKIE_NAME)?.value ?? null;
 }
 
-export async function getServerCurrentUser(): Promise<AuthUser | null> {
-  const token = await getServerSessionToken();
-  if (!token) {
-    return null;
-  }
-
-  try {
-    const response = await fetch(`${getApiBaseUrl()}/auth/me`, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      cache: 'no-store',
-    });
-
-    if (!response.ok) {
+export const getServerCurrentUser = cache(
+  async (): Promise<AuthUser | null> => {
+    const token = await getServerSessionToken();
+    if (!token) {
       return null;
     }
 
-    return (await response.json()) as AuthUser;
-  } catch {
-    return null;
-  }
-}
+    try {
+      const response = await fetch(`${getApiBaseUrl()}/auth/me`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: 'no-store',
+      });
+
+      if (!response.ok) {
+        return null;
+      }
+
+      return (await response.json()) as AuthUser;
+    } catch {
+      return null;
+    }
+  },
+);
 
 export function formatApiErrorMessage(
   payload: ApiErrorPayload | null,

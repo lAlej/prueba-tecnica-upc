@@ -47,12 +47,14 @@ export function ProductsCatalogClient({ user }: ProductsCatalogClientProps) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === debouncedSearch) return;
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
+      setDebouncedSearch(trimmed);
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -330,11 +332,17 @@ export function ProductsCatalogClient({ user }: ProductsCatalogClientProps) {
         />
       )}
 
-      {isAdmin && (
+      {isAdmin && productToDelete && (
         <DeleteProductDialog
+          key={productToDelete.id}
           product={productToDelete}
           onClose={() => setProductToDelete(null)}
-          onSuccess={(message) => setToastMessage(message)}
+          onSuccess={(message) => {
+            if (products.length === 1 && page > 1) {
+              setPage((prev) => Math.max(1, prev - 1));
+            }
+            setToastMessage(message);
+          }}
         />
       )}
     </div>

@@ -30,8 +30,14 @@ function prefixLines(stream, label, color, target) {
 
 function shutdown(exitCode = 0) {
   for (const child of children) {
-    if (!child.killed) {
-      child.kill('SIGTERM');
+    if (!child.killed && child.pid) {
+      if (isWindows) {
+        spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+          stdio: 'ignore',
+        });
+      } else {
+        child.kill('SIGTERM');
+      }
     }
   }
   process.exit(exitCode);

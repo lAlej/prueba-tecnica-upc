@@ -8,7 +8,7 @@ import { ClientApiError } from '@/lib/client-api';
 import type { Product } from '@/types/catalog';
 
 interface DeleteProductDialogProps {
-  product: Product | null;
+  product: Product;
   onClose: () => void;
   onSuccess: (message: string) => void;
 }
@@ -20,18 +20,19 @@ export function DeleteProductDialog({
 }: DeleteProductDialogProps) {
   const deleteMutation = useDeleteProductMutation();
 
-  if (!product) {
-    return null;
-  }
-
   const errorMessage = deleteMutation.error
     ? deleteMutation.error instanceof ClientApiError
       ? deleteMutation.error.message
       : 'No fue posible eliminar el producto.'
     : null;
 
+  function handleSafeClose() {
+    if (!deleteMutation.isPending) {
+      onClose();
+    }
+  }
+
   async function handleConfirm() {
-    if (!product) return;
     try {
       await deleteMutation.mutateAsync(product.id);
       onSuccess(`Producto "${product.upcDescription}" eliminado.`);
@@ -46,12 +47,12 @@ export function DeleteProductDialog({
       title="¿Eliminar producto?"
       maxWidth="md"
       role="alertdialog"
-      onClose={onClose}
+      onClose={handleSafeClose}
       footer={
         <>
           <Button
             variant="secondary"
-            onClick={onClose}
+            onClick={handleSafeClose}
             disabled={deleteMutation.isPending}
           >
             Cancelar

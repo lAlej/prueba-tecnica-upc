@@ -10,6 +10,9 @@ import {
 import { AuthenticatedUser } from './interfaces/authenticated-user.interface';
 
 const INVALID_CREDENTIALS_MESSAGE = 'Credenciales inválidas.';
+// Hash bcrypt válido usado como dummy cuando el usuario no existe para mitigar timing oracle
+const DUMMY_PASSWORD_HASH =
+  '$2b$10$C6UzMDM.H6dfI/f/IKxGhu6cY1Q7H1g9sK1u0t5n5F0z3W2k7r8eS';
 
 @Injectable()
 export class AuthService {
@@ -31,16 +34,10 @@ export class AuthService {
       },
     });
 
-    if (!user) {
-      throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
-    }
+    const hashToCompare = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
+    const passwordMatches = await bcrypt.compare(dto.password, hashToCompare);
 
-    const passwordMatches = await bcrypt.compare(
-      dto.password,
-      user.passwordHash,
-    );
-
-    if (!passwordMatches) {
+    if (!user || !passwordMatches) {
       throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
     }
 

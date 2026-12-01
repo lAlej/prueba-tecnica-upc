@@ -1,8 +1,8 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useEffect, useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { FormField, fieldControlClass } from '@/components/ui/FormField';
@@ -57,7 +57,7 @@ export function ProductModal({
     control,
     setValue,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
     defaultValues: {
@@ -67,6 +67,18 @@ export function ProductModal({
       subCategoryCode: product?.subCategoryCode ?? '',
     },
   });
+
+  // Sincroniza el formulario si GET /products/:id trae datos más frescos y el usuario no ha editado
+  useEffect(() => {
+    if (detailQuery.data && !isDirty) {
+      reset({
+        upcCode: detailQuery.data.upcCode,
+        upcDescription: detailQuery.data.upcDescription,
+        categoryCode: detailQuery.data.categoryCode,
+        subCategoryCode: detailQuery.data.subCategoryCode,
+      });
+    }
+  }, [detailQuery.data, isDirty, reset]);
 
   const selectedCategoryCode = useWatch({ control, name: 'categoryCode' });
   const categoriesQuery = useCategoriesQuery();
@@ -90,12 +102,11 @@ export function ProductModal({
       : 'No fue posible guardar el producto.'
     : null;
 
-  const categoryField = register('categoryCode', {
-    onChange: () => {
-      // HU-E3: al cambiar la categoría se limpia la subcategoría seleccionada
-      setValue('subCategoryCode', '', { shouldValidate: false });
-    },
-  });
+  function handleSafeClose() {
+    if (!activeMutation.isPending) {
+      onClose();
+    }
+  }
 
   const onSubmit = async (values: ProductFormValues) => {
     if (!isAdmin) return;
@@ -146,7 +157,7 @@ export function ProductModal({
 
   const footer = isReadOnly ? (
     <>
-      <Button key="btn-close" variant="secondary" onClick={onClose}>
+      <Button key="btn-close" variant="secondary" onClick={handleSafeClose}>
         Cerrar
       </Button>
       {isAdmin && displayProduct && !detailError && (
@@ -192,7 +203,7 @@ export function ProductModal({
       title={title}
       subtitle={subtitle}
       maxWidth="xl"
-      onClose={onClose}
+      onClose={handleSafeClose}
       footer={footer}
     >
       <form
@@ -250,24 +261,38 @@ export function ProductModal({
             required={!isReadOnly}
             error={errors.categoryCode?.message}
           >
-            <select
-              id="categoryCode"
-              disabled={isReadOnly || categoriesQuery.isLoading}
-              aria-invalid={Boolean(errors.categoryCode)}
-              className={fieldControlClass}
-              {...categoryField}
-            >
-              <option value="">
-                {categoriesQuery.isLoading
-                  ? 'Cargando categorías...'
-                  : 'Selecciona una categoría'}
-              </option>
-              {categoriesQuery.data?.map((cat) => (
-                <option key={cat.code} value={cat.code}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+            <Controller
+              control={control}
+              name="categoryCode"
+              render={({ field }) => (
+                <select
+                  id="categoryCode"
+                  name={field.name}
+                  ref={field.ref}
+                  value={field.value}
+                  onBlur={field.onBlur}
+                  onChange={(e) => {
+                    field.onChange(e.target.value);
+                    // HU-E3: al cambiar la categoría se limpia la subcategoría seleccionada
+                    setValue('subCategoryCode', '', { shouldValidate: false });
+                  }}
+                  disabled={isReadOnly || categoriesQuery.isLoading}
+                  aria-invalid={Boolean(errors.categoryCode)}
+                  className={fieldControlClass}
+                >
+                  <option value="">
+                    {categoriesQuery.isLoading
+                      ? 'Cargando categorías...'
+                      : 'Selecciona una categoría'}
+                  </option>
+                  {categoriesQuery.data?.map((cat) => (
+                    <option key={cat.code} value={cat.code}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            />
           </FormField>
 
           <FormField
@@ -276,30 +301,40 @@ export function ProductModal({
             required={!isReadOnly}
             error={errors.subCategoryCode?.message}
           >
-            <select
-              id="subCategoryCode"
-              disabled={
-                isReadOnly ||
-                !selectedCategoryCode ||
-                subCategoriesQuery.isLoading
-              }
-              aria-invalid={Boolean(errors.subCategoryCode)}
-              className={fieldControlClass}
-              {...register('subCategoryCode')}
-            >
-              <option value="">
-                {!selectedCategoryCode
-                  ? 'Primero elige una categoría'
-                  : subCategoriesQuery.isLoading
-                    ? 'Cargando subcategorías...'
-                    : 'Selecciona una subcategoría'}
-              </option>
-              {subCategoriesQuery.data?.map((sub) => (
-                <option key={sub.code} value={sub.code}>
-                  {sub.name}
-                </option>
-              ))}
-            </select>
+            <Controller
+              control={control}
+              name="subCategoryCode"
+              render={({ field }) => (
+                <select
+                  id="subCategoryCode"
+                  name={field.name}
+                  ref={field.ref}
+                  value={field.value}
+                  onBlur={field.onBlur}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  disabled={
+                    isReadOnly ||
+                    !selectedCategoryCode ||
+                    subCategoriesQuery.isLoading
+                  }
+                  aria-invalid={Boolean(errors.subCategoryCode)}
+                  className={fieldControlClass}
+                >
+                  <option value="">
+                    {!selectedCategoryCode
+                      ? 'Primero elige una categoría'
+                      : subCategoriesQuery.isLoading
+                        ? 'Cargando subcategorías...'
+                        : 'Selecciona una subcategoría'}
+                  </option>
+                  {subCategoriesQuery.data?.map((sub) => (
+                    <option key={sub.code} value={sub.code}>
+                      {sub.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            />
           </FormField>
         </div>
 
