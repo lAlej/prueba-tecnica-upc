@@ -9,6 +9,7 @@ import { validate } from 'class-validator';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductsService } from './products.service';
 
 const adminUser: AuthenticatedUser = {
@@ -103,10 +104,13 @@ describe('ProductsService', () => {
     });
   });
 
-  it('throws 404 when product id does not exist on findOne, update or remove', async () => {
+  it('throws 404 when product id does not exist or exceeds PostgreSQL INT4 range', async () => {
     prismaMock.product.findUnique.mockResolvedValue(null);
 
     await expect(service.findOne(9999)).rejects.toThrow(NotFoundException);
+    await expect(service.findOne(9999999999999)).rejects.toThrow(
+      NotFoundException,
+    );
     await expect(
       service.update(
         9999,
@@ -216,18 +220,24 @@ describe('ProductsService', () => {
     await expect(service.remove(1)).resolves.toEqual({ deleted: true, id: 1 });
   });
 
-  it('validates mandatory DTO fields and 12-digit upcCode format', async () => {
-    const invalidDto = plainToInstance(CreateProductDto, {
+  it('validates mandatory DTO fields and 12-digit upcCode format on create and edit', async () => {
+    const invalidCreate = plainToInstance(CreateProductDto, {
       upcCode: '12345',
       upcDescription: '',
       categoryCode: '',
       subCategoryCode: '',
     });
+    const invalidUpdate = plainToInstance(UpdateProductDto, {
+      upcCode: 'ABC123456789',
+      upcDescription: '   ',
+      categoryCode: '',
+      subCategoryCode: '',
+    });
 
-    const errors = await validate(invalidDto);
-    const failedProps = errors.map((e) => e.property);
+    const createErrors = await validate(invalidCreate);
+    const updateErrors = await validate(invalidUpdate);
 
-    expect(failedProps).toEqual(
+    expect(createErrors.map((e) => e.property)).toEqual(
       expect.arrayContaining([
         'upcCode',
         'upcDescription',
@@ -235,5 +245,81 @@ describe('ProductsService', () => {
         'subCategoryCode',
       ]),
     );
+    expect(updateErrors.map((e) => e.property)).toEqual(
+      expect.arrayContaining([
+        'upcCode',
+        'upcDescription',
+        'categoryCode',
+        'subCategoryCode',
+      ]),
+    );
+  });
+
+  it('builds SQL where filters for search, categoryCode and subCategoryCode', async () => {
+    prismaMock.product.findMany.mockResolvedValue([]);
+    prismaMock.product.count.mockResolvedValue(0);
+
+    await service.findAll({
+      page: 2,
+      limit: 10,
+      search: 'Leche',
+      categoryCode: 'LAC',
+      subCategoryCode: 'LAC-LEC',
+    });
+
+    const findCall = prismaMock.product.findMany.mock.calls[0][0] as {
+      where: Record<string, unknown>;
+      skip: number;
+      take: number;
+    };
+    expect(findCall.skip).toBe(10);
+    expect(findCall.take).toBe(10);
+    expect(findCall.where).toEqual({
+      OR: [
+        { upcDescription: { contains: 'Leche', mode: 'insensitive' } },
+        { upcCode: { contains: 'Leche' } },
+      ],
+      subCategory: {
+        code: 'LAC-LEC',
+        category: { code: 'LAC' },
+      },
+    });
+  });
+
+  it('updates modifiedBy and updatedDate without altering dateAdded or addedBy', async () => {
+    prismaMock.product.findUnique.mockResolvedValueOnce({
+      id: 1,
+      upcCode: '010433218194',
+    });
+    prismaMock.category.findUnique.mockResolvedValue({ id: 1, code: 'BEB' });
+    prismaMock.subCategory.findUnique.mockResolvedValue({
+      id: 11,
+      code: 'BEB-GAS',
+      category: { code: 'BEB' },
+    });
+    prismaMock.product.update.mockResolvedValue({
+      ...sampleDbProduct,
+      upcDescription: 'Agua Mineral Editada',
+      modifiedBy: 'admin@prueba.local',
+    });
+
+    await service.update(
+      1,
+      {
+        upcCode: '010433218194',
+        upcDescription: 'Agua Mineral Editada',
+        categoryCode: 'BEB',
+        subCategoryCode: 'BEB-GAS',
+      },
+      adminUser,
+    );
+
+    const updateCall = prismaMock.product.update.mock.calls[0][0] as {
+      data: Record<string, unknown>;
+    };
+    expect(updateCall.data.modifiedBy).toBe('admin@prueba.local');
+    expect(updateCall.data.updatedDate).toBeInstanceOf(Date);
+    expect(updateCall.data.addedBy).toBeUndefined();
+    expect(updateCall.data.dateAdded).toBeUndefined();
   });
 });
